@@ -2,6 +2,7 @@ import { getSongListByGenre } from "../../apis/api"
 import { Page } from "../../apis/BaseResponse"
 import { Genre } from "../../data/GenreData"
 import { SongItem } from "../../data/SongData"
+import { SongListDataSource } from "../../data/SongListDataSource"
 import { ISong } from "../../view/ISong"
 import { SearchView } from "../../view/SearchView"
 
@@ -10,7 +11,7 @@ import { SearchView } from "../../view/SearchView"
 @Component
 export struct KpopPage{
   @State isLoading: boolean = false
-  @State listSong:SongItem[] = []
+  private listSong: SongListDataSource = new SongListDataSource()
   @State page:number = 1
   @State pageSize:number = 10
   @State recommendInitialized: boolean = false;
@@ -42,7 +43,7 @@ export struct KpopPage{
         .width('100%')
         .height('30%')
 
-        if (this.listSong.length === 0 && !this.isLoading){
+        if (this.listSong.totalCount() === 0 && !this.isLoading){
           Text('暂无流行歌曲')
             .fontSize(18)
             .textAlign(TextAlign.Center)
@@ -50,11 +51,11 @@ export struct KpopPage{
             .margin({ top: 50 })
         }else {
           List({ space: 10,initialIndex: 0}) {
-            ForEach(this.listSong, (item: SongItem) => {
+            LazyForEach(this.listSong, (item: SongItem) => {
               ListItem() {
                 ISong({ song: item})
               }
-            })
+            }, (item: SongItem, index: number) => index.toString())
 
             // 可选：添加底部加载提示
             if (this.isLoading) {
@@ -76,7 +77,7 @@ export struct KpopPage{
             top: 10
           })
           .onReachEnd(() => {
-            if (!this.isLoading && this.listSong.length >= this.page * this.pageSize) {
+            if (!this.isLoading && this.listSong.totalCount() >= this.page * this.pageSize) {
               this.page += 1
               this.getSongList()
             }
@@ -99,12 +100,8 @@ export struct KpopPage{
     this.isLoading = true
     const result = await getSongListByGenre<Page<SongItem[]>>(Genre.Kpop, this.page, this.pageSize)
     if (result.code === '200') {
-      if (this.page === 1) {
-        this.listSong = result.data.records
-      } else {
-        this.listSong = [...this.listSong, ...result.data.records]
-      }
-      console.log('KpopPage:', JSON.stringify(this.listSong))
+      this.listSong.append(result.data.records)
+      console.log('KpopPage:', this.listSong.totalCount())
     } else {
       console.error('请求失败:', result.msg)
     }
